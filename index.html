@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VIT-AP University Chatbot ✨</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        #chat-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #chat-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        #chat-container::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 3px;
+        }
+
+        #chat-container::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        .blinking-cursor {
+            display: inline-block;
+            width: 8px;
+            height: 1.2rem;
+            background-color: #333;
+            animation: blink 1s step-end infinite;
+            margin-left: 4px;
+        }
+
+        @keyframes blink {
+
+            from,
+            to {
+                background-color: transparent
+            }
+
+            50% {
+                background-color: #333;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 flex flex-col md:flex-row h-screen antialiased text-gray-800">
+    <!-- Custom Data Sidebar -->
+    <div class="md:w-1/3 lg:w-1/4 bg-white border-r border-gray-200 flex flex-col p-4 h-1/3 md:h-full">
+        <div class="flex justify-between items-center mb-2">
+            <h2 class="text-xl font-bold text-blue-800">Your Custom Dataset</h2>
+        </div>
+        <p class="text-sm text-gray-600 mb-2">Paste your notes or any text here. The AI will use this data to answer
+            questions, summarize, or create a quiz.</p>
+
+        <!-- Gemini Feature Buttons -->
+        <div class="grid grid-cols-2 gap-2 mb-2">
+            <button id="summarize-button"
+                class="w-full bg-green-500 text-white py-2 px-4 rounded-lg hover:bg-green-600 transition-colors text-sm font-semibold flex items-center justify-center">
+                ✨ Summarize Data
+            </button>
+            <button id="quiz-button"
+                class="w-full bg-purple-500 text-white py-2 px-4 rounded-lg hover:bg-purple-600 transition-colors text-sm font-semibold flex items-center justify-center">
+                ✨ Generate Quiz
+            </button>
+        </div>
+
+        <textarea id="custom-data"
+            class="w-full h-full p-3 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="Example: VIT-AP University is located in Amaravati. The flagship event is called Vito-Verge. The computer science department offers specializations in AI, Cybersecurity, and Data Analytics.">VIT-AP University, situated near Vijayawada, is a private research university. It was established in 2017. The campus spans over 200 acres. Key undergraduate programs include B.Tech in Computer Science, Electronics, Mechanical Engineering, and a B.A. LLB (Hons.). The university emphasizes research, with numerous labs and centers of excellence. The annual techno-cultural fest is named 'Vito-Verge'. Admission to B.Tech programs is primarily through the VIT Engineering Entrance Examination (VITEEE).</textarea>
+    </div>
+
+    <!-- Main Chat Area -->
+    <div class="flex flex-col h-2/3 md:h-full w-full">
+        <!-- Chat Header -->
+        <div class="bg-white p-4 border-b border-gray-200 shadow-sm">
+            <h1 class="text-2xl font-bold text-center text-gray-800">VIT-AP University Assistant</h1>
+        </div>
+
+        <!-- Chat Messages -->
+        <div id="chat-container" class="flex-1 p-6 overflow-y-auto bg-gray-50">
+            <!-- Messages will be appended here -->
+        </div>
+
+        <!-- Message Input -->
+        <div class="bg-white border-t border-gray-200 p-4">
+            <div class="relative bg-gray-100 rounded-full">
+                <input id="user-input" type="text" placeholder="Ask a question or use the microphone..."
+                    class="w-full py-3 pl-5 pr-24 text-gray-700 bg-transparent rounded-full focus:outline-none">
+                <div class="absolute inset-y-0 right-0 flex items-center pr-3">
+                    <button id="mic-button" class="p-2 text-gray-500 hover:text-blue-600 focus:outline-none">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                            xmlns="http://www.w3.org/2000/svg">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z">
+                            </path>
+                        </svg>
+                    </button>
+                    <button id="send-button"
+                        class="ml-2 p-2 text-white bg-blue-600 rounded-full hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                            xmlns="http://www.w3.org/2000/svg">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7">
+                            </path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Element References
+        const chatContainer = document.getElementById('chat-container');
+        const userInput = document.getElementById('user-input');
+        const sendButton = document.getElementById('send-button');
+        const micButton = document.getElementById('mic-button');
+        const customData = document.getElementById('custom-data');
+        const summarizeButton = document.getElementById('summarize-button');
+        const quizButton = document.getElementById('quiz-button');
+
+
+        // Speech Recognition (STT) setup
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+        let isRecording = false;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+
+            recognition.onstart = () => {
+                isRecording = true;
+                micButton.classList.add('text-red-600', 'animate-pulse');
+                userInput.placeholder = "Listening...";
+            };
+
+            recognition.onend = () => {
+                isRecording = false;
+                micButton.classList.remove('text-red-600', 'animate-pulse');
+                userInput.placeholder = "Ask a question or use the microphone...";
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                userInput.value = transcript;
+                setTimeout(handleSendMessage, 100);
+            };
+
+            recognition.onerror = (event) => {
+                console.error("Speech recognition error:", event.error);
+                addBotMessage("I had trouble understanding. Please try typing your question.", false);
+            };
+
+        } else {
+            micButton.style.display = 'none';
+            console.warn("Speech Recognition not supported in this browser.");
+        }
+
+        // --- Event Listeners ---
+        sendButton.addEventListener('click', handleSendMessage);
+        userInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleSendMessage();
+            }
+        });
+
+        micButton.addEventListener('click', () => {
+            if (!SpeechRecognition) return;
+            if (isRecording) {
+                recognition.stop();
+            } else {
+                recognition.start();
+            }
+        });
+
+        summarizeButton.addEventListener('click', handleSummarize);
+        quizButton.addEventListener('click', handleGenerateQuiz);
+
+        // --- Core Functions ---
+
+        function handleSendMessage() {
+            const message = userInput.value.trim();
+            if (message) {
+                addUserMessage(message);
+                userInput.value = '';
+                getBotResponseForQuery(message);
+            }
+        }
+
+        function addUserMessage(message) {
+            const messageElement = document.createElement('div');
+            messageElement.className = 'flex items-end justify-end mb-4';
+            messageElement.innerHTML = `
+                <div class="bg-blue-500 text-white p-3 rounded-l-lg rounded-br-lg max-w-md">
+                    <p class="text-sm">${message}</p>
+                </div>
+                <div class="w-10 h-10 rounded-full bg-blue-500 text-white flex items-center justify-center ml-3 font-bold">
+                    You
+                </div>
+            `;
+            chatContainer.appendChild(messageElement);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function addBotMessage(message, shouldSpeak = true) {
+            const messageElement = document.createElement('div');
+            messageElement.className = 'flex items-end mb-4 bot-message';
+
+            let formattedMessage = message
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n/g, '<br>')
+                .replace(/(\d+\.\s.*?(?=<br>|$))/g, '<li>$1</li>')
+                .replace(/\* (.*?)(<br>|$)/g, '<li>$1</li>');
+
+            if (formattedMessage.includes('<li>')) {
+                formattedMessage = `<ul>${formattedMessage.replace(/<br>/g, '')}</ul>`;
+            }
+
+
+            messageElement.innerHTML = `
+                <div class="w-10 h-10 rounded-full bg-gray-600 text-white flex items-center justify-center mr-3 font-bold">
+                    AI
+                </div>
+                <div class="bg-white text-gray-800 p-3 rounded-r-lg rounded-bl-lg shadow-md max-w-md">
+                    <div class="text-sm prose prose-sm">${formattedMessage}</div>
+                </div>
+            `;
+            chatContainer.appendChild(messageElement);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+
+            if (shouldSpeak && 'speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(message.replace(/\*/g, ''));
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        function showThinkingIndicator() {
+            const indicatorElement = document.createElement('div');
+            indicatorElement.id = 'thinking-indicator';
+            indicatorElement.className = 'flex items-end mb-4';
+            indicatorElement.innerHTML = `
+                <div class="w-10 h-10 rounded-full bg-gray-600 text-white flex items-center justify-center mr-3 font-bold">
+                    AI
+                </div>
+                <div class="bg-white text-gray-800 p-3 rounded-r-lg rounded-bl-lg shadow-md">
+                    <div class="flex items-center">
+                        <span class="text-sm">Thinking</span>
+                        <div class="blinking-cursor ml-1" style="height: 1rem; width: 6px;"></div>
+                    </div>
+                </div>
+            `;
+            chatContainer.appendChild(indicatorElement);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function removeThinkingIndicator() {
+            const indicator = document.getElementById('thinking-indicator');
+            if (indicator) {
+                indicator.remove();
+            }
+        }
+
+        // --- Gemini API Functions ---
+
+        async function callGeminiAPI(prompt) {
+            showThinkingIndicator();
+            const apiKey = "AIzaSyDdxsgmp2InONx7orUeKmOid1lqP5vpUdE"; // This will be handled by the environment
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+
+            try {
+                const payload = {
+                    contents: [{ role: "user", parts: [{ text: prompt }] }]
+                };
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API Error: ${response.status} ${response.statusText}`);
+                }
+                const result = await response.json();
+                removeThinkingIndicator();
+
+                if (result.candidates && result.candidates.length > 0 && result.candidates[0].content.parts.length > 0) {
+                    return result.candidates[0].content.parts[0].text;
+                } else {
+                    return "I'm sorry, I couldn't generate a response. The result was empty.";
+                }
+
+            } catch (error) {
+                console.error("Error fetching from Gemini API:", error);
+                removeThinkingIndicator();
+                return "Sorry, I'm having trouble connecting to my brain right now. Please check your connection or try again later.";
+            }
+        }
+
+        // ... after fetch for extraDataJSON (as shown above):
+
+        async function getBotResponseForQuery(userMessage) {
+            const universityData = [extraDataJSON, customData.value.trim()].filter(Boolean).join('\n');
+            if (!universityData) {
+                addBotMessage("Please provide some information in the 'Your Custom Dataset' box first.", false);
+                return;
+            }
+            const prompt = `You are a helpful and friendly university assistant for VIT-AP. Your knowledge is strictly limited to the information provided below. Do not use any external knowledge. If the answer cannot be found in the provided information, you must clearly state "I don't have information on that based on the data provided."
+
+    ---
+    VIT-AP Information:
+    ${universityData}
+    ---
+
+    Based only on the information above, please answer the following question: "${userMessage}"`;
+
+            const botText = await callGeminiAPI(prompt);
+            addBotMessage(botText);
+        }
+
+        async function handleSummarize() {
+            addUserMessage("✨ Summarize the data for me.");
+            const dataToSummarize = [extraDataJSON, customData.value.trim()].filter(Boolean).join('\n');
+            if (!dataToSummarize) {
+                addBotMessage("There's nothing to summarize. Please paste some text into the dataset box first.", false);
+                return;
+            }
+            const prompt = `Please provide a concise summary of the following text. Use bullet points for key information.
+
+    ---
+    Text to Summarize:
+    ${dataToSummarize}
+    ---`;
+
+            const botText = await callGeminiAPI(prompt);
+            addBotMessage(botText);
+        }
+
+        async function handleGenerateQuiz() {
+            addUserMessage("✨ Generate a quiz from the data.");
+            const dataForQuiz = [extraDataJSON, customData.value.trim()].filter(Boolean).join('\n');
+            if (!dataForQuiz) {
+                addBotMessage("There's no data to create a quiz from. Please paste some text into the dataset box first.", false);
+                return;
+            }
+            const prompt = `Based on the following text, generate a short 5-question multiple-choice quiz. The quiz should test the main concepts in the text. Provide a separate answer key at the very end.
+
+    ---
+    Text for Quiz:
+    ${dataForQuiz}
+    ---`;
+
+            const botText = await callGeminiAPI(prompt);
+            addBotMessage(botText);
+        }
+
+
+
+        // Initial welcome message
+        window.onload = () => {
+            addBotMessage("Hello! I'm your VIT-AP assistant. Ask me anything about the university based on the data on the left. You can also ask me to summarize the data or generate a quiz from it!", true);
+        };
+
+        let extraDataJSON = ''; // will contain string from data.json if loaded
+
+        // Load data.json if it exists (adjust path if not in same directory)
+        fetch('data.json')
+            .then(response => response.ok ? response.json() : Promise.reject('no file'))
+            .then(json => {
+                // You can adjust how to append this; here we treat each value as a string
+                if (typeof json === 'string') {
+                    extraDataJSON = json;
+                } else if (typeof json === 'object') {
+                    extraDataJSON = Object.values(json).join('\n');
+                }
+            })
+            .catch(e => {
+                // Could not load data.json (it's OK - just empty), silent fail
+                extraDataJSON = '';
+            });
+    </script>
+</body>
+
+</html>
